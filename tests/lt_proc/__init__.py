@@ -466,6 +466,30 @@ class BigenGroup(ProcTest):
     inputs = ["^# fri$", "^# frå kvarandre$"]
     expectedOutputs = ["^# fri/ fri$", "^# frå kvarandre/ frå kvarandre$"]
 
+class GenGroup(ProcTest):
+    """A leading group marker is part of the generation lookup (#200)."""
+    procdix = "data/baregroup-mono.dix"
+    procflags = ['-g', '-z']
+    procdir = "rl"
+    inputs = ["^# fri$", "^# frå kvarandre$", "^# foo$", r"^\# fri$",
+              "^ fri$", "^# missing$"]
+    expectedOutputs = [" fri", " frå kvarandre", "bar", " fri",
+                       "# fri", "# missing"]
+
+class DebugGenGroup(GenGroup):
+    procflags = ['-d', '-g', '-z']
+
+class TaggedGenGroup(GenGroup):
+    procflags = ['-l', '-z']
+    inputs = ["^# fri$", "^# frå kvarandre$", "^# foo$", "^# missing$"]
+    expectedOutputs = ["^ fri/# fri$", "^ frå kvarandre/# frå kvarandre$",
+                       "^bar/# foo$", "# missing"]
+
+class TaggedNonMarkedGenGroup(TaggedGenGroup):
+    procflags = ['-m', '-z']
+    expectedOutputs = ["^ fri/# fri$", "^ frå kvarandre/# frå kvarandre$",
+                       "^bar/# foo$", "^ missing/# missing$"]
+
 class BiltransEscapedAsterisk(ProcTest):
     procdix = "data/minimal-bi.dix"
     procflags = ['-b', '-z']

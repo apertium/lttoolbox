@@ -1323,6 +1323,8 @@ FSTProcessor::generation(InputFile& input, UFILE *output, GenerationMode mode)
       }
       if (!skip) {
         current_state = initial_state;
+        // StreamReader separates a leading group marker from the symbols.
+        if (rd.mark == '#') current_state.step('#');
         for (auto& sym : reader.readings[0].symbols) {
           if (!alphabet.isTag(sym) && u_isupper(sym) &&
               !beCaseSensitive(current_state)) {
@@ -1352,6 +1354,7 @@ FSTProcessor::generation(InputFile& input, UFILE *output, GenerationMode mode)
                                            uppercase, firstupper).substr(1), output);
           if (mode == gm_tagged || mode == gm_tagged_nm) {
             u_fputc('/', output);
+            if (rd.mark == '#') u_fputc('#', output);
             writeEscapedWithTags(rd.content, output);
             u_fputc('$', output);
           }
