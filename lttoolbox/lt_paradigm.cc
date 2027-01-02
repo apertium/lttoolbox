@@ -27,7 +27,8 @@
 #include <queue>
 
 void expand(Transducer& inter, int state, const std::set<int>& past_states,
-            const std::vector<int32_t>& syms, const Alphabet& alpha, UFILE* out,
+            const std::vector<int32_t>& syms, const Alphabet& alpha,
+            const sorted_vector<int32_t>& excluded_compounds, UFILE* out,
             std::set<std::pair<UString, UString>>& outset)
 {
   if (inter.isFinal(state)) {
@@ -48,12 +49,13 @@ void expand(Transducer& inter, int state, const std::set<int>& past_states,
   std::set<int> new_states = past_states;
   new_states.insert(state);
   for (auto& it : inter.getTransitions()[state]) {
-    if (past_states.find(it.second.first) != past_states.end()) {
+    if (past_states.find(it.second.first) != past_states.end() ||
+        (!excluded_compounds.empty() && excluded_compounds.count(alpha.decode(it.first).second))) {
       continue;
     }
     std::vector<int32_t> new_syms = syms;
     new_syms.push_back(it.first);
-    expand(inter, it.second.first, new_states, new_syms, alpha, out, outset);
+    expand(inter, it.second.first, new_states, new_syms, alpha, excluded_compounds, out, outset);
   }
 }
 
@@ -76,6 +78,7 @@ void process(UStringView pattern, std::map<UString, Transducer>& trans,
              Alphabet& alpha,
              const std::set<UChar32>& letters,
              const sorted_vector<int32_t>& tags,
+             const sorted_vector<int32_t>& excluded_compounds,
              UFILE* output, bool sort)
 {
   int32_t any_char = static_cast<int32_t>('*');
@@ -129,7 +132,7 @@ void process(UStringView pattern, std::map<UString, Transducer>& trans,
     if (!inter.getFinals().empty()) {
       std::set<int> states;
       std::vector<int32_t> syms;
-      expand(inter, inter.getInitial(), states, syms, alpha,
+      expand(inter, inter.getInitial(), states, syms, alpha, excluded_compounds,
              (sort ? nullptr : output), outset);
     }
   }
@@ -170,12 +173,19 @@ int main(int argc, char* argv[])
   fclose(fst);
 
   alpha.includeSymbol(u"<*>");
-  sorted_vector<int32_t> tags;
+  sorted_vector<int32_t> tags, excluded_compounds;
   for (int32_t i = 1; i <= alpha.size(); i++) {
     if (!skip_tags.empty()) {
       UString t;
       alpha.getSymbol(t, -i);
-      if (skip_tags.find(t) != skip_tags.end()) continue;
+      if (skip_tags.find(t) != skip_tags.end()) {
+        // trim() passes compound markers through as if they were epsilon.
+        // Also discard their paths during expansion if explicitly excluded.
+        if (t == Transducer::COMPOUND_ONLY_L_SYMBOL || t == Transducer::COMPOUND_R_SYMBOL) {
+          excluded_compounds.insert(-i);
+        }
+        continue;
+      }
     }
     tags.insert(-i);
   }
@@ -196,7 +206,7 @@ int main(int argc, char* argv[])
   do {
     UChar32 c = input.get();
     if (c == '\n' || c == '\0' || c == U_EOF) {
-      process(cur, trans, alpha, letters, tags, output, sort);
+      process(cur, trans, alpha, letters, tags, excluded_compounds, output, sort);
       if (c != U_EOF) {
         u_fputc(c, output);
         u_fflush(output);
