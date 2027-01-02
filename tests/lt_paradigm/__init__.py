@@ -32,6 +32,26 @@ class ExcludeTest(ParadigmTest):
     inputs = ['*<n><*>']
     expectedOutputs = ['ab<n><def>:abc']
 
+class ExcludeCompoundTest(ParadigmTest):
+    procdix = 'data/cmp-mono.dix'
+    procdir = 'lr'
+    procflags = ['-a', '-s', '-e', '<compound-only-L>']
+    inputs = ['a<n><*>', 'b<n><*>', 'd<*>']
+    expectedOutputs = ['', 'b<n><compound-R>:b',
+                       'd<compound-R><n>:d\nd<compound-R><pr>:d']
+
+class ExcludeBothCompoundsTest(ExcludeCompoundTest):
+    procflags = ['-a', '-e', '<compound-only-L>', '-e', '<compound-R>']
+    inputs = ['*<*>']
+    expectedOutputs = ['']
+
+class ExcludeCompoundKeepsJoinsTest(ParadigmTest):
+    procdix = 'data/plus-lemma-mono.dix'
+    procflags = ['-s', '-e', '<compound-only-L>']
+    inputs = ['*<*>']
+    expectedOutputs = ['I+D<n><acr><f><sg>:I+D\nab<n><def>:abc\nab<n><ind>:ab\n'
+                       'j<pr>+g<n>:jg\nn<n><ind>:n\ny<n><ind>:y']
+
 class SortTest(ParadigmTest):
     procflags = ['-s']
     inputs = ['*<n><*>']
